@@ -6,7 +6,7 @@ pipeline {
     }
 
     environment {
-        VM_IP = "<20.214.4.35>"
+        VM_IP = "20.214.4.35"
         VM_USER = "azureuser"
         TOMCAT_HOME = "/opt/tomcat"
     }
@@ -16,8 +16,8 @@ pipeline {
         stage('Checkout') {
             steps {
                 cleanWs()
-                git branch: 'master',
-                    url: 'https://github.com/Swetha98867/Amazon.git'
+                git branch: 'main',
+                    url: 'https://github.com/Swetha98867/Jenkins.git'
             }
         }
 
@@ -45,7 +45,7 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sshagent(['azure-vm-key']) {
+                sshagent(['/home/azureuser/.ssh/swetha-vm2_key.pem']) {
                     sh """
                     scp -o StrictHostKeyChecking=no \
                     Amazon/Amazon-Web/target/Amazon.war \
