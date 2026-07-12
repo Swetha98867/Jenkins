@@ -1,0 +1,89 @@
+pipeline {
+    agent any
+
+    tools {
+        maven 'Maven3'
+    }
+
+    environment {
+        VM_IP = "<20.214.4.35>"
+        VM_USER = "azureuser"
+        TOMCAT_HOME = "/opt/tomcat"
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                cleanWs()
+                git branch: 'master',
+                    url: 'https://github.com/Swetha98867/Amazon.git'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('Amazon') {
+                    sh 'mvn clean package'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir('Amazon') {
+                    sh 'mvn test'
+                }
+            }
+        }
+
+        stage('Archive') {
+            steps {
+                archiveArtifacts artifacts: 'Amazon/Amazon-Web/target/*.war', fingerprint: true
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sshagent(['azure-vm-key']) {
+                    sh """
+                    scp -o StrictHostKeyChecking=no \
+                    Amazon/Amazon-Web/target/Amazon.war \
+                    ${VM_USER}@${VM_IP}:/tmp/
+
+                    ssh -o StrictHostKeyChecking=no ${VM_USER}@${VM_IP} << EOF
+                    sudo cp /tmp/Amazon.war ${TOMCAT_HOME}/webapps/
+
+                    ${TOMCAT_HOME}/bin/shutdown.sh || true
+                    sleep 5
+                    ${TOMCAT_HOME}/bin/startup.sh
+                    EOF
+                    """
+                }
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                sh """
+                sleep 20
+                curl -f http://${VM_IP}:8080
+                """
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline executed successfully.'
+        }
+
+        failure {
+            echo 'Pipeline failed.'
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}
